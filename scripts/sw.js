@@ -35,6 +35,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const u = new URL(e.request.url);
   u.search = "";
+  u.hash = "";
   const url = u.href === root ? assets[0] : u.href;
   if (!assets.includes(url)) return;
   e.respondWith(
