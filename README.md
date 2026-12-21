@@ -1,5 +1,7 @@
 # Roseman Web
 
+[Открыть приложение](https://roseman-web-7k24.pristinerhea128.chatgpt.site) · [Скачать HTML последнего релиза](https://github.com/o1egkl/roseman-expert/releases/latest/download/Roseman-Web.html) · [Сборки](https://github.com/o1egkl/roseman-expert/actions)
+
 Веб-приложение для поиска по личной базе Roseman. Русский и иврит, тёмная тема, просмотр источников и автономный режим.
 
 ## Начало работы
@@ -12,17 +14,9 @@
 
 ## Автопубликация
 
-Каждый push в main запускает [Publish Roseman Expert](https://github.com/o1egkl/roseman-expert/actions/workflows/pages.yml). В результате успешной сборки в разделе Artifacts можно скачать архив Roseman-Web с автономным HTML. Приложение работает с личным файлом пользователя, которого нет в сборке. Публикация сайта требует включённого GitHub Pages с источником GitHub Actions в [настройках](https://github.com/o1egkl/roseman-expert/settings/pages).
+[Publish Roseman Expert](https://github.com/o1egkl/roseman-expert/actions/workflows/pages.yml) запускается при изменениях в main, открытии репозитория и вручную через Run workflow. После тестов и сборки GitHub Release получает HTML-файл. У каждого релиза есть постоянная ссылка, а ссылка на последний релиз обновляется автоматически.
 
-## Создание репозитория с компьютера владельца
-
-Для уже созданного репозитория этот шаг пропустите.
-
-Для Node.js 24 и GitHub CLI. На Windows распакуйте архив и запустите Publish-Windows.cmd. На других системах выполните `node scripts/publish.mjs`. Вход выполняется через GitHub CLI. При необходимости разрешите изменение workflows командой `gh auth refresh -h github.com -s workflow`.
-
-Сценарий проверяет аккаунт o1egkl, создаёт закрытый roseman-expert с README или использует его, если там есть только README. В неподходящем репозитории выполнение остановится. Только перечисленные в сценарии исходники будут отправлены. Включение Pages зависит от тарифа владельца. Убедитесь, что в Settings → Pages выбран источник GitHub Actions и что запуск во вкладке Actions успешно завершился. Публикуется только публичная папка out без материалов. Не переводите репозиторий в публичный режим.
-
-Сценарий для первого запуска. Затем вносите изменения через обычные коммиты в main. Workflow также можно запустить вручную. Он пересобирает сайт и скачиваемый файл. Публикация через GitHub Pages не меняет копию на ChatGPT Sites.
+Для публикации на GitHub Pages один раз выберите GitHub Actions в [Settings → Pages → Source](https://github.com/o1egkl/roseman-expert/settings/pages) и нажмите Run workflow. Пока Pages выключен, GitHub публикует только скачиваемый релиз. Сборка включает только содержимое out. Личные файлы остаются на устройстве.
 
 ## Локальная сборка
 

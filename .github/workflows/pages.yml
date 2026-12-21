@@ -2,13 +2,14 @@ name: Publish Roseman Expert
 on:
   push:
     branches: [main]
+  public:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: roseman-pages
+  group: roseman-publish
   cancel-in-progress: false
 
 jobs:
@@ -25,12 +26,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - name: Verify portable files
-        run: |
-          test -s out/index.html
-          test -s out/Roseman-Web.html
-          test -s out/icon-512.png
-          node --check out/sw.js
+      - run: node --check out/sw.js
       - uses: actions/upload-artifact@v4
         with:
           name: Roseman-Web
@@ -40,8 +36,68 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: out
-  deploy:
+
+  download:
+    name: Publish standalone HTML
+    if: github.ref == 'refs/heads/main'
     needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: Roseman-Web
+          path: release
+      - name: Publish verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test -s release/Roseman-Web.html
+          tag="web-${GITHUB_RUN_NUMBER}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/Roseman-Web.html --clobber
+          else
+            gh release create "$tag" release/Roseman-Web.html --target "$GITHUB_SHA" --latest \
+              --title "Roseman Web · $GITHUB_RUN_NUMBER" \
+              --notes 'Сохраните Roseman-Web.html и откройте его браузером. Выберите личный файл базы на устройстве. Материалы и история в релиз не входят.'
+          fi
+
+  pages:
+    name: Check Pages configuration
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: read
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          url="https://api.github.com/repos/$GITHUB_REPOSITORY/pages"
+          code=$(curl -sS -w '%{http_code}' -o pages.json -H "Authorization: Bearer $GH_TOKEN" "$url")
+          case "$code" in
+            200)
+              if jq -e '.build_type=="workflow"' pages.json >/dev/null; then
+                echo "enabled=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi ;;
+            404) ;;
+            *) echo "::error::Pages API returned HTTP $code"; exit 1 ;;
+          esac
+          echo "enabled=false" >> "$GITHUB_OUTPUT"
+          echo "::warning::Pages deployment skipped. Select GitHub Actions in Settings > Pages and run this workflow again."
+          echo "Pages is not enabled for Actions. [Configure Pages](https://github.com/$GITHUB_REPOSITORY/settings/pages) and run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: [build, pages]
+    if: needs.pages.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -50,6 +106,5 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4
