@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      page_hash: ${{ steps.checksum.outputs.page_hash }}
+      download_hash: ${{ steps.checksum.outputs.download_hash }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -27,6 +30,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node --check out/sw.js
+      - id: checksum
+        run: |
+          echo "page_hash=$(sha256sum out/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "download_hash=$(sha256sum out/Roseman-Web.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: Roseman-Web
@@ -108,3 +115,22 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify live page and offline download
+        env:
+          SITE_URL: ${{ steps.deployment.outputs.page_url }}
+          PAGE_HASH: ${{ needs.build.outputs.page_hash }}
+          DOWNLOAD_HASH: ${{ needs.build.outputs.download_hash }}
+        run: |
+          set -euo pipefail
+          for attempt in {1..10}; do
+            if curl --max-time 15 -fsSL "${SITE_URL%/}/?v=${GITHUB_SHA}" -o page.html &&
+               curl --max-time 15 -fsSL "${SITE_URL%/}/Roseman-Web.html?v=${GITHUB_SHA}" -o offline.html &&
+               echo "$PAGE_HASH  page.html" | sha256sum -c - &&
+               echo "$DOWNLOAD_HASH  offline.html" | sha256sum -c -; then
+              echo "Verified live HTML and offline download at $SITE_URL" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "::error::Live files do not match the build."
+          exit 1

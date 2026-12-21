@@ -45,9 +45,9 @@ self.addEventListener("fetch", (e) => {
         if (
           response.ok &&
           !response.redirected &&
-          response.url.split("?")[0] === url
+          (response.url.split("?")[0] === url || u.href === root)
         ) {
-          await cache.put(url, response.clone());
+          await cache.put(url, response.clone()).catch(() => {});
           return response;
         }
         return (await cache.match(url)) || response;

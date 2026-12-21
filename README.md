@@ -1,6 +1,6 @@
 # Roseman Web
 
-[Открыть приложение](https://roseman-web-7k24.pristinerhea128.chatgpt.site) · [Скачать HTML последнего релиза](https://github.com/o1egkl/roseman-expert/releases/latest/download/Roseman-Web.html) · [Сборки](https://github.com/o1egkl/roseman-expert/actions)
+[Открыть приложение](https://o1egkl.github.io/roseman-expert/) · [Скачать HTML последнего релиза](https://github.com/o1egkl/roseman-expert/releases/latest/download/Roseman-Web.html) · [Сборки](https://github.com/o1egkl/roseman-expert/actions)
 
 Веб-приложение для поиска по личной базе Roseman. Русский и иврит, тёмная тема, просмотр источников и автономный режим.
 
@@ -16,7 +16,7 @@
 
 [Publish Roseman Expert](https://github.com/o1egkl/roseman-expert/actions/workflows/pages.yml) запускается при изменениях в main, открытии репозитория и вручную через Run workflow. После тестов и сборки GitHub Release получает HTML-файл. У каждого релиза есть постоянная ссылка, а ссылка на последний релиз обновляется автоматически.
 
-Для публикации на GitHub Pages один раз выберите GitHub Actions в [Settings → Pages → Source](https://github.com/o1egkl/roseman-expert/settings/pages) и нажмите Run workflow. Пока Pages выключен, GitHub публикует только скачиваемый релиз. Сборка включает только содержимое out. Личные файлы остаются на устройстве.
+GitHub Pages публикует сайт из out. Финальная проверка скачивает опубликованную страницу и HTML для автономной работы и сравнивает их контрольные суммы с файлами сборки. Сохранённый на устройстве HTML обновляется повторным скачиванием. Сайт по адресу github.io получает обновления автоматически. Личные файлы остаются на устройстве.
 
 ## Локальная сборка
 
