@@ -38,6 +38,7 @@ import {
   type Doc,
 } from "../lib/search";
 import { visual } from "../lib/visual";
+import { screenRequest } from "../lib/screens";
 
 function Slide({ doc, he, open }: { doc: Doc; he: boolean; open: (id: string) => void }) {
   const [zoom, setZoom] = useState(false);
@@ -83,6 +84,69 @@ function Slide({ doc, he, open }: { doc: Doc; he: boolean; open: (id: string) =>
 type Turn = { q: string; a: string; ids: string[]; rtl: boolean };
 type Chat = { id: number; turns: Turn[] };
 
+function answer(text: string, he: boolean): Turn {
+    const rtl =
+      (/[א-ת]/.test(text) && !/[а-яё]/i.test(text)) ||
+      (!/[а-яёא-ת]/i.test(text) && he);
+    const local = find(text, rtl);
+    const a =
+      local.msg ||
+      (!local.list.length
+        ? rtl
+          ? "לא נמצאה התאמה. ציינו מערכת או קוד שגיאה."
+          : "Совпадений нет. Уточните название системы или код ошибки."
+        : rtl
+          ? "מקורות מתאימים במאגר"
+          : "Подходящие материалы из базы. Откройте источник, чтобы прочитать оригинал.");
+    const ids = (local.gallery ? local.list : local.list.slice(0, local.msg ? 1 : 5)).map(x => x.id);
+    return { q: text, a, ids, rtl };
+}
+
+function ScreenGallery({ turn, open }: { turn: Turn; open: (id: string) => void }) {
+  const [selected, select] = useState(0);
+  const gallery = screenRequest(turn.q);
+  if (!gallery) return null;
+  const screen = gallery.screens[selected] ?? gallery.screens[0];
+  const doc = byId[screen.id];
+  const [x, y, right, bottom] = screen.rect;
+  const width = right - x, height = bottom - y;
+  const rtl = turn.rtl;
+  const label = rtl ? screen.he : screen.ru;
+  const source = gallery.name + " · " + (rtl ? "שקופית " : "Слайд ") + doc.n;
+  return (
+    <div className="screens" dir={rtl ? "rtl" : "ltr"}>
+      {gallery.screens.length > 1 && (
+        <div className="screenTabs" role="group" aria-label={gallery.name}>
+          {gallery.screens.map((item, i) => (
+            <button key={item.id} aria-pressed={item.id === screen.id} onClick={() => select(i)}>
+              {rtl ? item.he : item.ru}
+            </button>
+          ))}
+        </div>
+      )}
+      <button className="screenPreview" onClick={() => open(doc.id)}
+        data-slide={doc.id} aria-label={source + " · " + label}>
+        <span className="screenCrop" dir="ltr" style={{
+          aspectRatio: width + " / " + height,
+          width: (43 * width / height) + "dvh",
+        }}>
+          <img alt={gallery.name + " · " + label} src={visual(doc, rtl).src}
+            loading="lazy" style={{
+              width: (40000 / width) + "%",
+              left: (-100 * x / width) + "%",
+              top: (-100 * y / height) + "%",
+            }}/>
+        </span>
+        <span className="screenCaption">
+          <bdi dir={rtl ? "rtl" : "ltr"}>{source}</bdi>
+          {doc.redacted && <span>{rtl ? "חלק מהפרטים הוסתרו" : "Часть данных скрыта"}</span>}
+          <ZoomIn size={18}/>
+        </span>
+      </button>
+    </div>
+  );
+}
+
 const icons = [Fuel, ScanLine, Files];
 export default function Page() {
   const local = location.protocol === "file:";
@@ -109,7 +173,7 @@ export default function Page() {
     [small, S] = useState(false),
     [mob, M] = useState(false);
   const [chats, C] = useState<Chat[]>([]),
-    [id, I] = useState(0),
+    [id, I] = useState(location.hash === "#cvs" ? -1 : 0),
     [view, V] = useState("chat"),
     [filter, F] = useState(""),
     [book, B] = useState("");
@@ -123,7 +187,9 @@ export default function Page() {
     last = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const t = (r: string, h: string) => (he ? h : r);
-  const thread = chats.find((c) => c.id === id)?.turns || [];
+  const thread = id === -1
+    ? [answer(t("Как выглядит интерфейс CVS?", "איך נראה ממשק CVS?"), he)]
+    : chats.find((c) => c.id === id)?.turns || [];
   const welcome = view === "chat" && !thread.length;
   const menu = [
     t("Консультация", "ייעוץ"),
@@ -155,10 +221,15 @@ export default function Page() {
       D(!!s.dark);
       if (s.save && Array.isArray(s.chats)) {
         L(true);
-        C(s.chats.filter((c: Chat) =>
+        const valid = s.chats.filter((c: Chat) =>
           Array.isArray(c.turns) && c.turns.length > 0 &&
           c.turns.every((x) => Array.isArray(x.ids) && x.ids.every((i) => byId[i])),
-        ));
+        );
+        // Rebuild older visual answers that only pointed to a glossary entry.
+        C(valid.map((c: Chat) => ({
+          ...c,
+          turns: c.turns.map(v => screenRequest(v.q) ? answer(v.q, v.rtl) : v),
+        })));
       }
     } catch {
       // The bundled knowledge base also works with browser storage disabled.
@@ -192,9 +263,12 @@ export default function Page() {
     else dialog.current?.close();
   }, [modal]);
   useEffect(() => {
-    last.current?.scrollIntoView({ block: "end" });
-  }, [id, view, thread.length]);
+    const current = last.current?.previousElementSibling;
+    if (current?.querySelector(".screens")) current.scrollIntoView({ block: "start" });
+    else last.current?.scrollIntoView({ block: "end" });
+  }, [id, view, thread.length, thread.at(-1)?.q]);
   function go(v: string, c = 0) {
+    if (id === -1 && !local) history.replaceState(null, "", location.pathname + location.search);
     V(v);
     I(c);
     F("");
@@ -227,28 +301,14 @@ export default function Page() {
   function submit(value = q) {
     const text = value.trim();
     if (!text) return;
-    const rtl =
-      (/[א-ת]/.test(text) && !/[а-яё]/i.test(text)) ||
-      (!/[а-яёא-ת]/i.test(text) && he);
-    const local = find(text, rtl);
-    const question = text;
-    let a =
-      local.msg ||
-      (!local.list.length
-        ? rtl
-          ? "לא נמצאה התאמה. ציינו מערכת או קוד שגיאה."
-          : "Совпадений нет. Уточните название системы или код ошибки."
-        : rtl
-          ? "מקורות מתאימים במאגר"
-          : "Подходящие материалы из базы. Откройте источник, чтобы прочитать оригинал.");
-    let ids = local.list.slice(0, local.msg ? 1 : 5).map((x) => x.id);
-
-    const cid = id || Date.now();
+    if (id === -1 && !local) history.replaceState(null, "", location.pathname + location.search);
+    const turn = answer(text, he);
+    const cid = id > 0 ? id : Date.now();
     C(
       [
         {
           id: cid,
-          turns: [...thread, { q: question, a, ids, rtl }].slice(-40),
+          turns: [...thread, turn].slice(-40),
         },
         ...chats.filter((c) => c.id !== cid),
       ].slice(0, 30),
@@ -503,9 +563,13 @@ export default function Page() {
                     <div className="body" dir={v.rtl ? "rtl" : "ltr"}>
                       {v.a}
                     </div>
-                    <div className="sources">
-                      {v.ids.map((x) => source(byId[x]))}
-                    </div>
+                    {screenRequest(v.q) ? (
+                      <ScreenGallery key={id + ":" + j + ":" + v.q} turn={v} open={O} />
+                    ) : (
+                      <div className="sources">
+                        {v.ids.map((x) => source(byId[x]))}
+                      </div>
+                    )}
                   </article>
                 ))}
                 <div ref={last} />

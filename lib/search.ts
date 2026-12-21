@@ -1,3 +1,4 @@
+import { screenRequest, screenMessage } from "./screens.ts";
 import knowledge from "../data/knowledge.json" with { type: "json" };
 
 export type Doc = {
@@ -36,6 +37,15 @@ const index = (items: Doc[]) =>
 const data = index(docs);
 
 export function find(q: string, he = false) {
+  const gallery = screenRequest(q);
+  if (gallery) {
+    return {
+      msg: screenMessage(gallery.name, he),
+      list: gallery.screens.map(s => byId[s.id]),
+      gallery: true,
+    };
+  }
+
   const keys = [
     ...new Set(tokens(q).filter((w) => !skip.has(w) && w.length > 1)),
   ].slice(0, 40);
@@ -72,5 +82,5 @@ export function find(q: string, he = false) {
     : top?.k === "glossary"
       ? top.title + " — " + (he ? top.s : top.ru || top.s)
       : "";
-  return { msg, list };
+  return { msg, list, gallery: false };
 }

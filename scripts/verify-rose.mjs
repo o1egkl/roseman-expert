@@ -34,3 +34,30 @@ for (const [i, pair] of prompts.entries()) {
 assert.match(find("Какая маслека проверяет ограничения заправки Dor Alon?").msg, /Global_CH/);
 assert.equal(find("xyzzy987654321").list.length, 0);
 console.log(slides.length, "slides,", terms.length, "terms, RU/HE search OK");
+
+for (const [q, id] of [
+  ["איך נראה ממשק CVS?", "cvs5"],
+  ["איך נראה הממשק של ה־CVS?", "cvs5"],
+  ["Как выглядит интерфейс CVS?", "cvs5"],
+  ["Покажи скриншот CVS", "cvs5"],
+  ["תראה לי את מסך הפעילות ב-CVS", "cvs5"],
+  ["צילום מסך של סטטוס קוראים ב-CVS", "cvs7"],
+  ["Как выглядит настройка CVS/RFU?", "cvs11"],
+  ["Покажи экран статуса RFU в CVS", "cvs6"],
+  ["איך נראה ממשק FuelPoint?", "fuelpoint4"],
+  ["Как выглядит RFC Server?", "rfc2"],
+  ["Покажи интерфейс CasHUB", "cashub6"],
+  ["Как выглядит интерфейс Priority?", "priority5"],
+  ["ממשק Nayax Core", "core6"],
+  ["Покажи интерфейс ProgDDA", "dda1"],
+]) {
+  const result = find(q, /[א-ת]/.test(q));
+  assert.equal(result.gallery, true, q);
+  assert.equal(result.list[0].id, id, q);
+  assert.ok(result.list.every(d => d && d.k !== "glossary"));
+}
+for (const q of ["Что такое CVS?", "מה זה CVS?", "CVS"]) {
+  assert.equal(find(q).list[0].k, "glossary");
+  assert.equal(find(q).gallery, false);
+}
+console.log("Visual requests select real screenshots, definitions still use the glossary");

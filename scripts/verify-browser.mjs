@@ -134,6 +134,49 @@ try {
       await page.locator(".entry").first().click();
       assert.equal(await picture.count(), 0);
     }
+    // Reproduce the Hebrew question in the dark theme with the network disabled.
+    await page.keyboard.press("Escape");
+    if (!mobile) {
+      await page.click("aside .new");
+      await page.getByText("HE", { exact: true }).click();
+    }
+    await page.locator("header button").last().click();
+    await page.fill("textarea", "איך נראה ממשק CVS?");
+    await page.press("textarea", "Enter");
+    const article = page.locator("article").last();
+    const preview = article.locator(".screenPreview");
+    await preview.waitFor();
+    assert.equal(await preview.getAttribute("data-slide"), "cvs5");
+    assert.equal(await article.locator(".source").count(), 0);
+    assert.match(await article.locator(".body").innerText(), /הממשק/);
+    assert.ok(await preview.locator("img").evaluate(async img => {
+      await img.decode();
+      const crop = img.parentElement.getBoundingClientRect();
+      const frame = img.getBoundingClientRect();
+      return img.naturalWidth === 1600 && crop.width > 230 && crop.height > 200 &&
+        crop.left >= 0 && crop.right <= innerWidth + 1 && crop.top < innerHeight &&
+        Math.abs((crop.left - frame.left) / frame.width - 51/400) < 0.002;
+    }));
+    await preview.click();
+    assert.match(await page.innerText(".orig"), /לשונית פעילות/);
+    await page.click(".close");
+    await article.getByText("סטטוס קוראים", { exact: true }).click();
+    assert.equal(await preview.getAttribute("data-slide"), "cvs7");
+    await page.fill("textarea", "Как выглядит интерфейс CVS?");
+    await page.press("textarea", "Enter");
+    await page.waitForSelector('article:last-of-type .screenPreview[data-slide="cvs5"]');
+    assert.match(await article.locator(".body").innerText(), /интерфейс CVS/);
+    await page.fill("textarea", "Что такое CVS?");
+    await page.press("textarea", "Enter");
+    await page.waitForSelector("article:last-of-type .source");
+    assert.equal(await article.locator(".screens").count(), 0);
+    console.log("Verified Hebrew and Russian CVS screenshots, tab switching and glossary in", mode);
+    if (mode === "site") {
+      await page.goto(url + "?demo=1#cvs");
+      await page.waitForSelector('.screenPreview[data-slide="cvs5"]');
+      await page.locator("aside .new").click();
+      await page.waitForSelector(".samples");
+    }
     assert.deepEqual(errors, []);
     await context.close();
   }
