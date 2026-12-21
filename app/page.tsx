@@ -1,7 +1,10 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   Download,
+  ZoomIn,
+  ZoomOut,
+  ChevronLeft,
   Plus,
   BookOpen,
   BookMarked,
@@ -34,6 +37,47 @@ import {
   prompts,
   type Doc,
 } from "../lib/search";
+import { visual } from "../lib/visual";
+
+function Slide({ doc, he, open }: { doc: Doc; he: boolean; open: (id: string) => void }) {
+  const [zoom, setZoom] = useState(false);
+  const image = useMemo(() => visual(doc, he), [doc, he]);
+  const kind = image.original
+    ? he ? "שקופית מקורית" : "Оригинал слайда"
+    : he ? "המחשה על פי הטקסט" : "Иллюстрация по тексту";
+  const zoomLabel = zoom ? (he ? "הקטנה" : "Уменьшить") : (he ? "הגדלה" : "Увеличить");
+  const ext = image.original ? image.src.split(";")[0].split("/")[1] : "svg";
+  const prev = byId[doc.k + (doc.n - 1)];
+  const next = byId[doc.k + (doc.n + 1)];
+  const Back = he ? ChevronRight : ChevronLeft;
+  const Forward = he ? ChevronLeft : ChevronRight;
+  return (
+    <figure className="slide">
+      <figcaption>
+        <button disabled={!prev} onClick={() => open(prev.id)}
+          aria-label={he ? "השקופית הקודמת" : "Предыдущий слайд"}><Back size={19}/></button>
+        <span>{kind}</span>
+        <button disabled={!next} onClick={() => open(next.id)}
+          aria-label={he ? "השקופית הבאה" : "Следующий слайд"}><Forward size={19}/></button>
+      </figcaption>
+      <div className="slideWindow" key={String(zoom)}>
+        <button className={zoom ? "enlarged" : ""} aria-label={zoomLabel}
+          aria-pressed={zoom} onClick={() => setZoom(!zoom)}>
+          <img src={image.src} alt={kind + " · " + (he ? doc.file : doc.title) + " · " + doc.n}/>
+        </button>
+      </div>
+      <div className="slideActions">
+        <button onClick={() => setZoom(!zoom)}>
+          {zoom ? <ZoomOut size={17}/> : <ZoomIn size={17}/>} {zoomLabel}
+        </button>
+        <a href={image.src} download={doc.id + (image.original ? "" : "-illustration") + "." + ext}>
+          <Download size={17}/> {he ? "הורדת תמונה" : "Скачать картинку"}
+        </a>
+      </div>
+    </figure>
+  );
+}
+
 type Turn = { q: string; a: string; ids: string[]; rtl: boolean };
 type Chat = { id: number; turns: Turn[] };
 
@@ -541,6 +585,7 @@ export default function Page() {
         </footer>
       </main>
       <dialog
+        className={chosen && chosen.k !== "glossary" ? "reader" : ""}
         ref={dialog}
         onCancel={() => O("")}
         onClick={(e) => {
@@ -608,6 +653,12 @@ export default function Page() {
               <h2 dir="auto">
                 {chosen.k === "glossary" ? chosen.title : chosen.file}
               </h2>
+              {chosen.k !== "glossary" && (
+                <Slide key={chosen.id} doc={chosen} he={he} open={(id) => {
+                  O(id);
+                  dialog.current?.scrollTo(0, 0);
+                }}/>
+              )}
               {!he && <p>{chosen.ru || chosen.title}</p>}
               <div dir="rtl" lang="he" className="orig">
                 {chosen.s.split(" | ").join(" · ")}

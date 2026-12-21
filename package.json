@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types scripts/verify-rose.mjs",
+    "test": "node --experimental-strip-types scripts/verify-rose.mjs && node scripts/verify-slides.mjs",
     "build": "node scripts/build-portable.mjs && node scripts/verify-dist.mjs"
   },
   "engines": {

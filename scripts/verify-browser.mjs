@@ -66,11 +66,30 @@ try {
     assert.match(await page.innerText(".source"), /Слайд 8/);
     await page.click(".source");
     assert.match(await page.innerText(".orig"), /Global_CH/);
+    const picture = page.locator(".slide img");
+    await picture.evaluate(img => img.decode());
+    assert.ok(await picture.evaluate(img => img.naturalWidth > 0));
+    await picture.click();
+    await page.waitForSelector(".slideWindow .enlarged");
+    await page.click(".slideActions button");
+    await page.getByLabel("Следующий слайд").click();
+    assert.match(await page.innerText(".orig"), /Dor_Cell/);
+    await page.getByLabel("Предыдущий слайд").click();
+    assert.match(await page.innerText(".orig"), /Global_CH/);
+    const [saved] = await Promise.all([
+      page.waitForEvent("download"), page.click(".slideActions a"),
+    ]);
+    assert.ok(readFileSync(await saved.path()).length > 0);
     await page.click(".close");
     await page.getByText("HE", { exact: true }).click();
     await page.fill("textarea", "איזו מסלקה בודקת את מגבלות התדלוק בדור אלון?");
     await page.press("textarea", "Enter");
     assert.match(await page.innerText('.body[dir="rtl"]'), /Global_CH/);
+    await page.locator(".source").last().click();
+    await picture.evaluate(img => img.decode());
+    await page.getByLabel("השקופית הבאה").click();
+    assert.match(await page.innerText(".orig"), /Dor_Cell/);
+    await page.click(".close");
     if (!mobile) {
       await page.getByText("RU", { exact: true }).click();
       await page.click(".mode");
@@ -88,8 +107,14 @@ try {
       await page.waitForSelector(".samples");
       await page.locator("aside").getByText("База знаний").click();
       assert.equal(await page.locator(".books button").count(), 12);
+      await page.locator(".books button").first().click();
+      await page.locator(".entry").first().click();
+      await picture.evaluate(img => img.decode());
+      await page.click(".close");
       await page.locator("aside").getByText("Словарь").click();
       assert.equal(await page.locator(".entry").count(), 74);
+      await page.locator(".entry").first().click();
+      assert.equal(await picture.count(), 0);
     }
     assert.deepEqual(errors, []);
     await context.close();

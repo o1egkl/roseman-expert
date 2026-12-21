@@ -1,3 +1,4 @@
+import { slideImages, symbols } from "./slide-assets.mjs";
 import { build } from "esbuild";
 import {
   readFileSync as read,
@@ -25,7 +26,11 @@ const code = await build({
   jsx: "automatic",
   minify: true,
   target: "es2020",
-  define: { "process.env.NODE_ENV": '"production"' },
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    __SLIDE_IMAGES__: JSON.stringify(slideImages()),
+    __SLIDE_SYMBOLS__: JSON.stringify(symbols()),
+  },
   charset: "utf8",
 });
 let js = code.outputFiles[0].text;
