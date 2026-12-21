@@ -2,6 +2,7 @@ import knowledge from "../data/knowledge.json" with { type: "json" };
 
 export type Doc = {
   id: string;
+  redacted?: boolean;
   k: string;
   n: number;
   s: string;

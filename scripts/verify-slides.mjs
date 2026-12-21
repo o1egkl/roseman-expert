@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import { strict as assert } from "node:assert";
 import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -5,6 +6,21 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { slideImages, symbols } from "./slide-assets.mjs";
 import knowledge from "../data/knowledge.json" with { type: "json" };
+
+const published = slideImages();
+const ids = knowledge.docs.filter(d => d.k !== "glossary").map(d => d.id);
+assert.deepEqual(Object.keys(published).sort(), ids.sort());
+assert.equal(ids.length, 226);
+const approved = JSON.parse(readFileSync("data/approved-slides.json", "utf8"));
+assert.deepEqual(Object.keys(approved).sort(), ids);
+for (const doc of knowledge.docs.filter(d => d.k !== "glossary")) {
+  const uri = published[doc.id];
+  assert.ok(uri.startsWith("data:image/webp;base64,"));
+  const hash = createHash("sha256").update(Buffer.from(uri.split(",")[1], "base64")).digest("hex");
+  assert.equal(hash, approved[doc.id].sha256, "Unreviewed image: " + doc.id);
+  assert.equal(Boolean(doc.redacted), approved[doc.id].redacted);
+}
+console.log("All 226 public slide hashes and redaction flags verified");
 
 const tmp = mkdtempSync(join(tmpdir(), "roseman-preview-"));
 try {

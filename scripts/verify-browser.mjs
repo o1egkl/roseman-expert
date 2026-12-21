@@ -1,3 +1,4 @@
+import { slideImages } from "./slide-assets.mjs";
 // Run after npm run build with Chrome and playwright-core installed.
 import { chromium } from "playwright-core";
 import { createServer } from "node:http";
@@ -5,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 
+const publicSlide = Buffer.from(slideImages().modules8.split(",")[1], "base64");
 const assets = new Map([
   ["index.html", "text/html"],
   ["Roseman-Web.html", "text/html"],
@@ -49,6 +51,20 @@ try {
     await page.waitForSelector("textarea");
     assert.equal(await page.locator("input[type=file]").count(), 0);
     assert.equal(await page.locator(".samples button").count(), 3);
+    if (file) {
+      const count = await page.evaluate(async () => {
+        const urls = document.querySelector("script").textContent.match(/data:image\/webp;base64,[a-z0-9+/=]+/gi);
+        for (const url of urls) {
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          if (img.naturalWidth !== 1600) throw Error("Invalid slide size");
+        }
+        return urls.length;
+      });
+      assert.equal(count, 226);
+      console.log("Decoded all 226 slides offline");
+    }
     if (!file) {
       await page.waitForFunction(() => !!navigator.serviceWorker.controller);
       await page.click(".getapp");
@@ -68,7 +84,8 @@ try {
     assert.match(await page.innerText(".orig"), /Global_CH/);
     const picture = page.locator(".slide img");
     await picture.evaluate(img => img.decode());
-    assert.ok(await picture.evaluate(img => img.naturalWidth > 0));
+    assert.equal(await picture.evaluate(img => img.naturalWidth), 1600);
+    assert.match(await page.innerText(".slide figcaption"), /закрытыми данными/);
     await picture.click();
     await page.waitForSelector(".slideWindow .enlarged");
     await page.click(".slideActions button");
@@ -79,7 +96,8 @@ try {
     const [saved] = await Promise.all([
       page.waitForEvent("download"), page.click(".slideActions a"),
     ]);
-    assert.ok(readFileSync(await saved.path()).length > 0);
+    assert.equal(saved.suggestedFilename(), "modules8-redacted.webp");
+    assert.ok(readFileSync(await saved.path()).equals(publicSlide));
     await page.click(".close");
     await page.getByText("HE", { exact: true }).click();
     await page.fill("textarea", "איזו מסלקה בודקת את מגבלות התדלוק בדור אלון?");

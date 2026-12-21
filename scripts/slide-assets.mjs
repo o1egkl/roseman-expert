@@ -10,6 +10,26 @@ export function slideImages(dir = "data/slides") {
   if (!existsSync(dir)) return sources;
   for (const name of readdirSync(dir)) {
     if (name === "README.md") continue;
+    const pack = /^([a-z]+)-(\d+)\.json$/.exec(name);
+    if (pack) {
+      const items = JSON.parse(readFileSync(dir + "/" + name, "utf8"));
+      if (Object.keys(items)[0] !== pack[1] + Number(pack[2]))
+        throw Error("Wrong first slide: " + name);
+      for (const [id, encoded] of Object.entries(items)) {
+        if (!slides.has(id) || !id.startsWith(pack[1]) || sources[id])
+          throw Error("Unmatched or duplicate slide: " + id);
+        const b = Buffer.from(encoded, "base64");
+        // Accept one simple lossy WebP frame only. No EXIF, XMP or trailing payload.
+        if (b.length < 30 || b.toString("base64") !== encoded ||
+            b.toString("ascii", 0, 4) !== "RIFF" ||
+            b.toString("ascii", 8, 16) !== "WEBPVP8 " ||
+            b.readUInt32LE(4) + 8 !== b.length ||
+            b.readUInt32LE(16) + (b.readUInt32LE(16) % 2) + 20 !== b.length)
+          throw Error("Invalid public WebP: " + id);
+        sources[id] = "data:image/webp;base64," + encoded;
+      }
+      continue;
+    }
     const [, id, ext] = /^([a-z0-9_-]+)\.(webp|jpg|jpeg|png)$/i.exec(name) || [];
     if (!slides.has(id) || sources[id]) throw Error("Unmatched or duplicate slide: " + name);
     const bytes = readFileSync(dir + "/" + name);

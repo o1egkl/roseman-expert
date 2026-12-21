@@ -9,3 +9,13 @@ out/
 Roseman-Base.json
 Roseman-Expert.txt
 lib/rose.json
+
+# Keep source decks, raw screenshots and local exports out of the public tree.
+*.pptx
+*.ppt
+*.pdf
+*.html
+data/slides/*.webp
+data/slides/*.png
+data/slides/*.jpg
+data/slides/*.jpeg

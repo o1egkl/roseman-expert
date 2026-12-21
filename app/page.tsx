@@ -43,7 +43,9 @@ function Slide({ doc, he, open }: { doc: Doc; he: boolean; open: (id: string) =>
   const [zoom, setZoom] = useState(false);
   const image = useMemo(() => visual(doc, he), [doc, he]);
   const kind = image.original
-    ? he ? "שקופית מקורית" : "Оригинал слайда"
+    ? doc.redacted
+      ? he ? "שקופית עם פרטים מוסתרים" : "Слайд с закрытыми данными"
+      : he ? "שקופית מקורית" : "Оригинал слайда"
     : he ? "המחשה על פי הטקסט" : "Иллюстрация по тексту";
   const zoomLabel = zoom ? (he ? "הקטנה" : "Уменьшить") : (he ? "הגדלה" : "Увеличить");
   const ext = image.original ? image.src.split(";")[0].split("/")[1] : "svg";
@@ -70,7 +72,7 @@ function Slide({ doc, he, open }: { doc: Doc; he: boolean; open: (id: string) =>
         <button onClick={() => setZoom(!zoom)}>
           {zoom ? <ZoomOut size={17}/> : <ZoomIn size={17}/>} {zoomLabel}
         </button>
-        <a href={image.src} download={doc.id + (image.original ? "" : "-illustration") + "." + ext}>
+        <a href={image.src} download={doc.id + (image.original ? doc.redacted ? "-redacted" : "" : "-illustration") + "." + ext}>
           <Download size={17}/> {he ? "הורדת תמונה" : "Скачать картинку"}
         </a>
       </div>
@@ -601,8 +603,8 @@ export default function Page() {
               <h2>{t("Скачать Roseman Expert", "הורדת Roseman Expert")}</h2>
               <p>
                 {t(
-                  "База знаний уже внутри. Сохраните HTML и откройте его в браузере даже без интернета.",
-                  "מאגר הידע כבר כלול. שמרו את קובץ ה־HTML ופתחו אותו בדפדפן גם ללא חיבור לאינטרנט.",
+                  "База и все 226 слайдов уже внутри. Сохраните HTML и откройте его в браузере даже без интернета.",
+                  "מאגר הידע וכל 226 השקופיות כבר כלולים. שמרו את קובץ ה־HTML ופתחו אותו בדפדפן גם ללא חיבור לאינטרנט.",
                 )}
               </p>
               <a
