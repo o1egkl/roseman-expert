@@ -22,6 +22,10 @@ for (const doc of knowledge.docs.filter(d => d.k !== "glossary")) {
 }
 console.log("All 226 public slide hashes and redaction flags verified");
 
+assert.ok(approved.cvs5.redacted);
+assert.equal(readFileSync("docs/cvs-activity.webp").toString("base64"),
+  published.cvs5.split(",")[1], "README must show the approved public CVS slide");
+
 const tmp = mkdtempSync(join(tmpdir(), "roseman-preview-"));
 try {
   const png = Buffer.from(readFileSync("public/icon-192.png.base64", "utf8"), "base64");
