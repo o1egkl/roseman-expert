@@ -1,0 +1,100 @@
+// Run after npm run build with Chrome and playwright-core installed.
+import { chromium } from "playwright-core";
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import assert from "node:assert/strict";
+
+const assets = new Map([
+  ["index.html", "text/html"],
+  ["Roseman-Web.html", "text/html"],
+  ["sw.js", "application/javascript"],
+  ["manifest.webmanifest", "application/manifest+json"],
+  ["icon-192.png", "image/png"],
+  ["icon-512.png", "image/png"],
+]);
+const server = createServer((req, res) => {
+  const file = req.url === "/app/" ? "index.html" : req.url.slice(5);
+  if (!req.url.startsWith("/app/") || !assets.has(file))
+    return res.writeHead(404).end();
+  res.writeHead(200, { "Content-Type": assets.get(file) });
+  res.end(readFileSync("out/" + file));
+});
+const browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const url = "http://127.0.0.1:" + server.address().port + "/app/";
+  for (const mode of ["file", "site", "mobile"]) {
+    const file = mode === "file";
+    const mobile = mode === "mobile";
+    const context = await browser.newContext({
+      offline: file,
+      viewport: { width: mobile ? 390 : 1366, height: 844 },
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => {
+      if (r.url().startsWith("http") && (file || !r.url().startsWith(url)))
+        errors.push(r.url());
+    });
+    if (mobile) await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        get() { throw new Error("Browser storage unavailable"); },
+      });
+    });
+    console.log("Testing", mode);
+    await page.goto(file ? pathToFileURL("out/Roseman-Web.html").href : url);
+    await page.waitForSelector("textarea");
+    assert.equal(await page.locator("input[type=file]").count(), 0);
+    assert.equal(await page.locator(".samples button").count(), 3);
+    if (!file) {
+      await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+      await page.click(".getapp");
+      const [download] = await Promise.all([
+        page.waitForEvent("download"), page.click("a.down"),
+      ]);
+      assert.deepEqual(readFileSync(await download.path()), readFileSync("out/Roseman-Web.html"));
+      await page.click(".close");
+      await context.setOffline(true);
+      await page.reload();
+      await page.waitForSelector("textarea");
+    }
+    await page.locator(".samples button").first().click();
+    assert.match(await page.innerText(".body"), /Global_CH/);
+    assert.match(await page.innerText(".source"), /Слайд 8/);
+    await page.click(".source");
+    assert.match(await page.innerText(".orig"), /Global_CH/);
+    await page.click(".close");
+    await page.getByText("HE", { exact: true }).click();
+    await page.fill("textarea", "איזו מסלקה בודקת את מגבלות התדלוק בדור אלון?");
+    await page.press("textarea", "Enter");
+    assert.match(await page.innerText('.body[dir="rtl"]'), /Global_CH/);
+    if (!mobile) {
+      await page.getByText("RU", { exact: true }).click();
+      await page.click(".mode");
+      await page.check("input[type=checkbox]");
+      await page.click(".close");
+      await page.waitForFunction(() => Object.values(localStorage).some(
+        (v) => v.includes('"save":true'),
+      ));
+      await page.reload();
+      await page.click(".line button");
+      assert.equal(await page.locator(".body").count(), 2);
+      await page.click(".mode");
+      page.once("dialog", (d) => d.accept());
+      await page.getByText("Очистить историю").click();
+      await page.waitForSelector(".samples");
+      await page.locator("aside").getByText("База знаний").click();
+      assert.equal(await page.locator(".books button").count(), 12);
+      await page.locator("aside").getByText("Словарь").click();
+      assert.equal(await page.locator(".entry").count(), 74);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+} finally {
+  server.close();
+  await browser.close();
+}

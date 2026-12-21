@@ -16,13 +16,15 @@ for (const file of files) {
   if (file.endsWith(".png")) continue;
   const text = b.toString();
   assert.ok(
-    !/OPENAI_API_KEY|\/api\/consult|\.pptx\s*"\s*,\s*"n"\s*:|[\u0590-\u05ff]+ \| [\u0590-\u05ff]+ \| |sk-proj-/i.test(
+    !/OPENAI_API_KEY|\/api\/consult|sk-proj-/i.test(
       text,
     ),
     "Unexpected data inside " + file,
   );
   if (file.endsWith(".html")) {
-    assert.ok(text.includes("Выбрать файл") && text.includes("בחירת קובץ"));
+    assert.ok(!/"Выбрать файл"|"בחירת קובץ"|type:"file"/.test(text));
+    for (const token of ["Global_CH", "modules8", "glossary74", "Чем могу помочь?", "איך אפשר לעזור?"])
+      assert.ok(text.includes(token), "Missing " + token);
     assert.ok(!text.includes("<script src="));
     const script = text.match(/<script>([\s\S]+)<\/script>/)[1];
     new Script(script);

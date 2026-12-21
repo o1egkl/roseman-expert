@@ -1,37 +1,36 @@
-import * as lib from "../lib/search.ts";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-assert.equal(lib.docs.length, 0);
-const sample =
-  "=== sample ===\n3 | Test.pptx\nS01 תוכן\nS02 sample word\n=== glossary ===\n1|term|meaning";
-lib.loadBase(sample);
-assert.equal(lib.docs.length, 3);
-assert.equal(lib.find("תוכן").list[0].id, "sample1");
-assert.equal(lib.find("word").list[0].n, 2);
-assert.equal(lib.find("term").list[0].k, "glossary");
-assert.throws(() => lib.loadBase("bad file"));
-assert.throws(() => lib.loadBase('{"docs":[]}'));
-assert.equal(lib.docs.length, 3);
-lib.loadBase(
-  JSON.stringify({
-    docs: lib.docs,
-    faq: [{ id: "sample2", keys: ["вопрос"], ru: "ответ", he: "תשובה" }],
-  }),
-);
-assert.equal(lib.find("вопрос").msg, "ответ");
-lib.clearBase();
-assert.equal(lib.find("word").list.length, 0);
-assert.equal(lib.docs.length, 0);
-for (const f of process.argv.slice(2)) {
-  lib.loadBase(fs.readFileSync(f, "utf8"));
-  assert.equal(lib.docs.length, 300);
-  assert.equal(lib.docs.filter((x) => x.k === "glossary").length, 74);
-  for (const [i, p] of lib.prompts.entries())
-    for (const [j, q] of p.entries()) {
-      const r = lib.find(q, !!j);
-      assert.equal(r.list[0].id, ["modules8", "cvs13", "fuelpoint9"][i]);
-      assert.ok(r.msg);
-    }
-  lib.clearBase();
+import { docs, byId, find, prompts } from "../lib/search.ts";
+import knowledge from "../data/knowledge.json" with { type: "json" };
+
+const slides = docs.filter((x) => x.k !== "glossary");
+const terms = docs.filter((x) => x.k === "glossary");
+assert.equal(knowledge.version, 1);
+assert.equal(Object.keys(byId).length, docs.length, "Duplicate IDs");
+assert.ok(slides.length >= 226 && terms.length >= 74);
+assert.ok(new Set(slides.map((d) => d.k)).size >= 12);
+for (const doc of docs) {
+  assert.ok(/^[a-zA-Z0-9_-]+$/.test(doc.id));
+  assert.ok(Number.isSafeInteger(doc.n) && doc.n > 0);
+  assert.ok(doc.title.trim() && doc.s.trim() && doc.book.trim() && doc.file.trim());
+  assert.equal(typeof doc.ru, "string");
+  if (doc.k !== "glossary") assert.ok(byId[doc.k + "1"]);
 }
-console.log("Import, lookup, validation and reset OK");
+for (const f of knowledge.faq) {
+  assert.ok(byId[f.id] && f.ru.trim() && f.he.trim() && f.keys.length);
+  for (const key of f.keys) {
+    assert.ok(key.trim());
+    assert.equal(find(key).list[0].id, f.id, key);
+  }
+}
+assert.equal(prompts.length, 3);
+for (const [i, pair] of prompts.entries()) {
+  assert.equal(pair.length, 2);
+  for (const [j, q] of pair.entries()) {
+    const r = find(q, !!j);
+    assert.equal(r.list[0].id, ["modules8", "cvs13", "fuelpoint9"][i]);
+    assert.match(r.msg, j ? /[א-ת]/ : /[а-я]/i);
+  }
+}
+assert.match(find("Какая маслека проверяет ограничения заправки Dor Alon?").msg, /Global_CH/);
+assert.equal(find("xyzzy987654321").list.length, 0);
+console.log(slides.length, "slides,", terms.length, "terms, RU/HE search OK");

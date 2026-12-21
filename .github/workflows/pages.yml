@@ -30,6 +30,10 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: node --check out/sw.js
+      - name: Test standalone HTML and cached site in Chrome
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit playwright-core@1.58.2
+          node scripts/verify-browser.mjs
       - id: checksum
         run: |
           echo "page_hash=$(sha256sum out/index.html | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -69,7 +73,7 @@ jobs:
           else
             gh release create "$tag" release/Roseman-Web.html --target "$GITHUB_SHA" --latest \
               --title "Roseman Web · $GITHUB_RUN_NUMBER" \
-              --notes 'Сохраните Roseman-Web.html и откройте его браузером. Выберите личный файл базы на устройстве. Материалы и история в релиз не входят.'
+              --notes 'Сохраните Roseman-Web.html и откройте его браузером. База знаний встроена. Поиск работает без интернета и без LLM. История чатов остаётся на устройстве.'
           fi
 
   pages:

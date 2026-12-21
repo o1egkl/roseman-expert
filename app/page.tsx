@@ -1,8 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import {
-  FolderOpen,
-  ShieldCheck,
   Download,
   Plus,
   BookOpen,
@@ -15,7 +13,6 @@ import {
   Sun,
   Send,
   Search,
-  Camera,
   X,
   Fuel,
   ScanLine,
@@ -29,11 +26,8 @@ import {
   Copy,
   Library,
   ArrowLeft,
-  MessagesSquare,
 } from "lucide-react";
 import {
-  loadBase,
-  clearBase,
   docs,
   find,
   byId,
@@ -45,8 +39,7 @@ type Chat = { id: number; turns: Turn[] };
 
 const icons = [Fuel, ScanLine, Files];
 export default function Page() {
-  const portable = true;
-  const local = portable && location.protocol === "file:";
+  const local = location.protocol === "file:";
   const [install, installSet] = useState<any>(null);
   const [cached, cacheSet] = useState(false);
   useEffect(() => {
@@ -56,7 +49,7 @@ export default function Page() {
       installSet(e);
     };
     window.addEventListener("beforeinstallprompt", offer);
-    if (portable && "serviceWorker" in navigator)
+    if ("serviceWorker" in navigator)
       navigator.serviceWorker
         .register("./sw.js")
         .then(() => navigator.serviceWorker.ready)
@@ -79,16 +72,13 @@ export default function Page() {
     [modal, O] = useState(""),
     [copy, Y] = useState(-1),
     [save, L] = useState(false),
-    [loaded, U] = useState(false),
-    [remember, T] = useState(false),
-    [busy, W] = useState(false);
-  const input = useRef<HTMLInputElement>(null),
-    box = useRef<HTMLTextAreaElement>(null),
+    [restored, setRestored] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null),
     last = useRef<HTMLDivElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const t = (r: string, h: string) => (he ? h : r);
   const thread = chats.find((c) => c.id === id)?.turns || [];
-  const welcome = view === "chat" && !thread.length && !busy;
+  const welcome = view === "chat" && !thread.length;
   const menu = [
     t("Консультация", "ייעוץ"),
     t("База знаний", "מאגר ידע"),
@@ -117,79 +107,35 @@ export default function Page() {
       const s = JSON.parse(localStorage.getItem(scope) || "{}");
       H(!!s.he);
       D(!!s.dark);
-      const raw = localStorage.getItem(scope + "-docs");
-      if (raw) {
-        loadBase(raw);
-        U(true);
-        T(true);
-        L(!!s.save);
-        C(
-          (s.chats || []).filter((c: Chat) =>
-            c.turns.every((x) => x.ids.every((i) => byId[i])),
-          ),
-        );
+      if (s.save && Array.isArray(s.chats)) {
+        L(true);
+        C(s.chats.filter((c: Chat) =>
+          Array.isArray(c.turns) && c.turns.length > 0 &&
+          c.turns.every((x) => Array.isArray(x.ids) && x.ids.every((i) => byId[i])),
+        ));
       }
-    } catch {}
+    } catch {
+      // The bundled knowledge base also works with browser storage disabled.
+    } finally {
+      setRestored(true);
+    }
   }, []);
   useEffect(() => {
     document.documentElement.lang = he ? "he" : "ru";
-    if (!loaded) return;
+    if (!restored) return;
     try {
       localStorage.setItem(
         scope,
         JSON.stringify({
-          chats: save && remember ? chats : [],
+          chats: save ? chats : [],
           he,
           dark,
           save,
         }),
       );
     } catch {}
-  }, [chats, he, dark, save, loaded, remember]);
-  async function openFile(file?: File) {
-    if (!file || busy) return;
-    W(true);
-    E("");
-    try {
-      if (file.size > 4000000) throw Error();
-      const raw = await file.text();
-      loadBase(raw);
-      if (remember)
-        try {
-          localStorage.setItem(scope + "-docs", raw);
-        } catch {
-          T(false);
-          E(
-            t(
-              "В этом браузере файл доступен только до закрытия вкладки.",
-              "הקובץ זמין רק עד סגירת הלשונית.",
-            ),
-          );
-        }
-      U(true);
-      V("chat");
-      C([]);
-      I(0);
-      M(false);
-    } catch {
-      E(
-        t(
-          "Не удалось прочитать базу. Выберите Roseman-Base.json или исходный Roseman-Expert.txt до 4 МБ.",
-          "בחרו קובץ JSON או TXT תקין עד 4 מ״ב.",
-        ),
-      );
-    } finally {
-      W(false);
-    }
-  }
-  function forget() {
-    try {
-      localStorage.removeItem(scope + "-docs");
-      localStorage.removeItem(scope);
-    } catch {}
-    clearBase();
-    U(false);
-    T(false);
+  }, [chats, he, dark, save, restored]);
+  function clearHistory() {
     C([]);
     L(false);
     go("chat");
@@ -201,9 +147,8 @@ export default function Page() {
   }, [modal]);
   useEffect(() => {
     last.current?.scrollIntoView({ block: "end" });
-  }, [id, busy, view, thread.length]);
+  }, [id, view, thread.length]);
   function go(v: string, c = 0) {
-    if (busy) return;
     V(v);
     I(c);
     F("");
@@ -214,7 +159,6 @@ export default function Page() {
     if (v === "chat") setTimeout(() => box.current?.focus(), 80);
   }
   function remove(x: number) {
-    if (busy) return;
     C(chats.filter((c) => c.id !== x));
     if (id === x) I(0);
   }
@@ -234,9 +178,9 @@ export default function Page() {
     );
   }
 
-  async function submit(value = q) {
+  function submit(value = q) {
     const text = value.trim();
-    if (busy || !text) return;
+    if (!text) return;
     const rtl =
       (/[א-ת]/.test(text) && !/[а-яё]/i.test(text)) ||
       (!/[а-яёא-ת]/i.test(text) && he);
@@ -284,7 +228,6 @@ export default function Page() {
           rows={1}
           dir="auto"
           value={q}
-          disabled={busy}
           maxLength={4000}
           onChange={(e) => {
             Q(e.target.value);
@@ -315,7 +258,7 @@ export default function Page() {
           <button
             className="send"
             aria-label={t("Отправить", "שליחה")}
-            disabled={busy || !q.trim()}
+            disabled={!q.trim()}
             onClick={() => submit()}
           >
             <Send size={19} />
@@ -329,7 +272,7 @@ export default function Page() {
       className={
         "app" +
         (dark ? " dark" : "") +
-        (small || !loaded ? " small" : "") +
+        (small ? " small" : "") +
         (mob ? " show" : "")
       }
       dir={he ? "rtl" : "ltr"}
@@ -337,105 +280,92 @@ export default function Page() {
       {mob && (
         <button className="shade" aria-label="Close" onClick={() => M(false)} />
       )}
-      {loaded && (
-        <aside>
-          <div className="brand" dir="ltr">
-            <img src="/favicon.svg" width="35" height="35" alt="" />
-            <strong>
-              Roseman <b>Expert</b>
-            </strong>
-          </div>
-          <button className="new" onClick={() => go("chat")}>
-            <Plus size={19} />
-            {t("Новый чат", "שיחה חדשה")}
+      <aside>
+        <div className="brand" dir="ltr">
+          <img src="/favicon.svg" width="35" height="35" alt="" />
+          <strong>
+            Roseman <b>Expert</b>
+          </strong>
+        </div>
+        <button className="new" onClick={() => go("chat")}>
+          <Plus size={19} />
+          {t("Новый чат", "שיחה חדשה")}
+        </button>
+        {[
+          [BookOpen, 1],
+          [BookMarked, 2],
+        ].map(([I, n]: any) => (
+          <button
+            className={"link " + (view === nav[n] ? "active" : "")}
+            key={n}
+            onClick={() => go(nav[n])}
+          >
+            <I size={19} />
+            {menu[n]}
           </button>
-          {[
-            [BookOpen, 1],
-            [BookMarked, 2],
-          ].map(([I, n]: any) => (
-            <button
-              className={"link " + (view === nav[n] ? "active" : "")}
-              key={n}
-              onClick={() => go(nav[n])}
-            >
-              <I size={19} />
-              {menu[n]}
-            </button>
-          ))}
-          <div className="rec">
-            <History size={16} />
-            {t("История чатов", "היסטוריית שיחות")}
-          </div>
-          <div className="chats">
-            {!chats.length && (
-              <p>
-                {t("Здесь появятся ваши консультации", "השיחות שלכם יוצגו כאן")}
-              </p>
-            )}
-            {chats.map((c) => (
-              <div
-                className={"line " + (c.id === id ? "active" : "")}
-                key={c.id}
-              >
-                <button onClick={() => go("chat", c.id)}>
-                  <MessageSquare size={15} />
-                  <span dir="auto">{c.turns[0].q}</span>
-                </button>
-                <button
-                  aria-label={t("Удалить", "מחיקה")}
-                  onClick={() => remove(c.id)}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            ))}
-          </div>
-          {!local && (
-            <button
-              className="link"
-              onClick={() => {
-                O("download");
-                M(false);
-              }}
-            >
-              <Download size={19} />
-              {t("Скачать приложение", "הורדת היישום")}
-            </button>
+        ))}
+        <div className="rec">
+          <History size={16} />
+          {t("История чатов", "היסטוריית שיחות")}
+        </div>
+        <div className="chats">
+          {!chats.length && (
+            <p>
+              {t("Здесь появятся ваши консультации", "השיחות שלכם יוצגו כאן")}
+            </p>
           )}
-          <button className="link settings" onClick={() => O("settings")}>
-            <Settings2 size={19} />
-            {t("Настройки", "הגדרות")}
+          {chats.map((c) => (
+            <div
+              className={"line " + (c.id === id ? "active" : "")}
+              key={c.id}
+            >
+              <button onClick={() => go("chat", c.id)}>
+                <MessageSquare size={15} />
+                <span dir="auto">{c.turns[0].q}</span>
+              </button>
+              <button
+                aria-label={t("Удалить", "מחיקה")}
+                onClick={() => remove(c.id)}
+              >
+                <Trash2 size={15} />
+              </button>
+            </div>
+          ))}
+        </div>
+        {!local && (
+          <button
+            className="link"
+            onClick={() => {
+              O("download");
+              M(false);
+            }}
+          >
+            <Download size={19} />
+            {t("Скачать приложение", "הורדת היישום")}
           </button>
-        </aside>
-      )}
+        )}
+        <button className="link settings" onClick={() => O("settings")}>
+          <Settings2 size={19} />
+          {t("Настройки", "הגדרות")}
+        </button>
+      </aside>
       <main>
         <header>
-          {loaded ? (
-            <>
-              <button
-                className="desktop"
-                aria-label="Sidebar"
-                onClick={() => S(!small)}
-              >
-                <PanelLeft size={20} />
-              </button>
-              <button
-                className="mobile"
-                aria-label="Menu"
-                onClick={() => M(true)}
-              >
-                <Menu size={21} />
-              </button>
-              <span>{menu[nav.indexOf(view)]}</span>
-            </>
-          ) : (
-            <div className="brand" dir="ltr">
-              <img src="/favicon.svg" width="33" alt="" />
-              <strong>
-                Roseman <b>Expert</b>
-              </strong>
-            </div>
-          )}
+          <button
+            className="desktop"
+            aria-label="Sidebar"
+            onClick={() => S(!small)}
+          >
+            <PanelLeft size={20} />
+          </button>
+          <button
+            className="mobile"
+            aria-label="Menu"
+            onClick={() => M(true)}
+          >
+            <Menu size={21} />
+          </button>
+          <span>{menu[nav.indexOf(view)]}</span>
           {!local && (
             <button
               className="getapp"
@@ -461,65 +391,7 @@ export default function Page() {
             {dark ? <Sun size={20} /> : <Moon size={20} />}
           </button>
         </header>
-        {!loaded ? (
-          <section className="home">
-            <div className="center startup">
-              <img className="art" src="/station.svg" alt="" />
-              <h1>{t("Откройте базу знаний", "פתיחת מאגר הידע")}</h1>
-              <p className="desc">
-                {t(
-                  "Выберите личный файл Roseman для поиска по слайдам и словарю.",
-                  "בחרו קובץ אישי של רוזמן לחיפוש בשקופיות ובמילון.",
-                )}
-              </p>
-              <div
-                className="upload"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  openFile(e.dataTransfer.files[0]);
-                }}
-              >
-                <input
-                  type="file"
-                  ref={input}
-                  accept=".json,.txt,application/json,text/plain"
-                  hidden
-                  onChange={(e) => {
-                    openFile(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-                <button
-                  className="new"
-                  disabled={busy}
-                  onClick={() => input.current?.click()}
-                >
-                  <FolderOpen size={20} />
-                  {t("Выбрать файл", "בחירת קובץ")}
-                </button>
-                <p>
-                  {t(
-                    "или перетащите сюда JSON или TXT до 4 МБ",
-                    "או גררו לכאן קובץ JSON או TXT עד 4 מ״ב",
-                  )}
-                </p>
-              </div>
-              <label className="remember">
-                <input
-                  type="checkbox"
-                  checked={remember}
-                  onChange={(e) => T(e.target.checked)}
-                />
-                {t(
-                  "Запомнить базу на этом устройстве",
-                  "שמירת המאגר במכשיר זה",
-                )}
-              </label>
-              {warn && <p role="alert">{warn}</p>}
-            </div>
-          </section>
-        ) : welcome ? (
+        {welcome ? (
           <section className="home">
             <div className="center">
               <img className="art" alt="" src="/station.svg" />
@@ -590,7 +462,6 @@ export default function Page() {
                     </div>
                   </article>
                 ))}
-                {busy && <p role="status">{t("Ищу ответ…", "מחפש תשובה…")}</p>}
                 <div ref={last} />
               </div>
             </section>
@@ -665,20 +536,8 @@ export default function Page() {
           </section>
         )}
         <footer>
-          {loaded ? (
-            <>
-              <Layers size={14} />
-              {stats}
-            </>
-          ) : (
-            <>
-              <ShieldCheck size={16} />
-              {t(
-                "Файл обрабатывается только в браузере",
-                "הקובץ מעובד בדפדפן בלבד",
-              )}
-            </>
-          )}
+          <Layers size={14} />
+          {stats}
         </footer>
       </main>
       <dialog
@@ -697,13 +556,13 @@ export default function Page() {
               <h2>{t("Скачать Roseman Expert", "הורדת Roseman Expert")}</h2>
               <p>
                 {t(
-                  "Сохраните HTML и откройте его в браузере. Для поиска без интернета понадобится ваш отдельный файл базы.",
-                  "שמרו את קובץ ה־HTML ופתחו בדפדפן. לחיפוש ללא אינטרנט נדרש קובץ המאגר האישי.",
+                  "База знаний уже внутри. Сохраните HTML и откройте его в браузере даже без интернета.",
+                  "מאגר הידע כבר כלול. שמרו את קובץ ה־HTML ופתחו אותו בדפדפן גם ללא חיבור לאינטרנט.",
                 )}
               </p>
               <a
                 className="new down"
-                href={portable ? "./Roseman-Web.html" : "/Roseman-Web.html"}
+                href="./Roseman-Web.html"
                 download="Roseman-Web.html"
               >
                 <Download size={18} />
@@ -730,8 +589,7 @@ export default function Page() {
 
               <p>
                 {t(
-                  (portable ? "" : "Откройте автономную версию. ") +
-                    "В Chrome выберите «Установить приложение» или «Добавить на главный экран». В Safari на iPhone или iPad нажмите «Поделиться», затем «На экран Домой».",
+                  "В Chrome выберите «Установить приложение» или «Добавить на главный экран». В Safari на iPhone или iPad нажмите «Поделиться», затем «На экран Домой».",
                   "ב־Chrome בחרו בהתקנה או בהוספה למסך הבית. ב־Safari בחרו בשיתוף ואז בהוספה למסך הבית.",
                 )}
               </p>
@@ -760,53 +618,35 @@ export default function Page() {
               <h2>{t("Настройки", "הגדרות")}</h2>
               <p>{stats}</p>
               <p>
-                {remember
-                  ? t(
-                      "База сохранена в этом браузере.",
-                      "המאגר שמור בדפדפן הזה.",
-                    )
-                  : t(
-                      "База открыта до закрытия или обновления вкладки.",
-                      "המאגר פתוח עד סגירה או רענון של הלשונית.",
-                    )}
+                {t(
+                  "База знаний встроена в приложение. Поиск выполняется на устройстве.",
+                  "מאגר הידע כלול ביישום. החיפוש מתבצע במכשיר בלבד.",
+                )}
               </p>
+              <label className="option">
+                <input
+                  type="checkbox"
+                  checked={save}
+                  onChange={(e) => L(e.target.checked)}
+                />
+                {t(
+                  "Хранить историю в этом браузере",
+                  "שמירת היסטוריה בדפדפן זה",
+                )}
+              </label>
               <button
                 className="option"
+                disabled={!chats.length && !save}
                 onClick={() => {
-                  if (
-                    confirm(
-                      t(
-                        "Закрыть базу и удалить из браузера её копию и чаты? Исходный файл останется на устройстве.",
-                        "לסגור ולמחוק את העותק המקומי והשיחות? קובץ המקור יישמר.",
-                      ),
-                    )
-                  )
-                    forget();
+                  if (confirm(t(
+                    "Удалить все чаты и отключить сохранение истории?",
+                    "למחוק את כל השיחות ולהפסיק לשמור היסטוריה?",
+                  ))) clearHistory();
                 }}
               >
                 <Trash2 size={18} />
-                {t("Закрыть базу и очистить чаты", "סגירת המאגר וניקוי השיחות")}
+                {t("Очистить историю", "ניקוי ההיסטוריה")}
               </button>
-
-              {remember && (
-                <label className="option">
-                  <input
-                    type="checkbox"
-                    checked={save}
-                    onChange={(e) => L(e.target.checked)}
-                  />
-                  {t(
-                    "Хранить историю в этом браузере",
-                    "שמירת היסטוריה בדפדפן זה",
-                  )}
-                </label>
-              )}
-              <p>
-                {t(
-                  "В этой версии поиск выполняется на устройстве.",
-                  "החיפוש מתבצע במכשיר בלבד.",
-                )}
-              </p>
             </>
           )}
         </div>
